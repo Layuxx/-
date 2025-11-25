@@ -1,84 +1,373 @@
-import { useState, useEffect } from 'react';
-import { Drawnix } from '@drawnix/drawnix';
-import { PlaitBoard, PlaitElement, PlaitTheme, Viewport } from '@plait/core';
-import localforage from 'localforage';
-
-type AppValue = {
-  children: PlaitElement[];
-  viewport?: Viewport;
-  theme?: PlaitTheme;
-};
-
-const MAIN_BOARD_CONTENT_KEY = 'main_board_content';
-
-localforage.config({
-  name: 'Drawnix',
-  storeName: 'drawnix_store',
-  driver: [localforage.INDEXEDDB, localforage.LOCALSTORAGE],
-});
+import React, { useState, useEffect, useCallback, useRef } from 'react';
+import { Drawnix } from '@drawnix/drawnix'; 
+import { BoardChangeData } from '@plait-board/react-board';
+import { ProjectDashboard } from './project-dashboard';
+import { getProjectData, saveProjectData, getProjects, ProjectMeta } from './storage';
+import { PlaitElement } from '@plait/core';
 
 export function App() {
-  const [value, setValue] = useState<AppValue>({ children: [] });
-
-  const [tutorial, setTutorial] = useState(false);
+  const [currentProjectId, setCurrentProjectId] = useState<string | null>(null);
+  const [data, setData] = useState<PlaitElement[]>([]);
+  const [projectMeta, setProjectMeta] = useState<ProjectMeta | null>(null);
+  const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
+  const [isLoading, setIsLoading] = useState(false);
+  
+  const latestDataRef = useRef<PlaitElement[]>([]);
+  const navRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    const loadData = async () => {
-      const storedData = (await localforage.getItem(
-        MAIN_BOARD_CONTENT_KEY
-      )) as AppValue;
-      if (storedData) {
-        setValue(storedData);
-        if (storedData.children && storedData.children.length === 0) {
-          setTutorial(true);
-        }
-        return;
-      }
-      setTutorial(true);
-    };
-    loadData();
-  }, []);
-  return (
-    <Drawnix
-      value={value.children}
-      viewport={value.viewport}
-      theme={value.theme}
-      onChange={(value) => {
-        const newValue = value as AppValue;
-        localforage.setItem(MAIN_BOARD_CONTENT_KEY, newValue);
-        setValue(newValue);
-        if (newValue.children && newValue.children.length > 0) {
-          setTutorial(false);
-        }
-      }}
-      tutorial={tutorial}
-      afterInit={(board) => {
-        console.log('board initialized');
+    if (currentProjectId) {
+      setIsLoading(true);
+      setTimeout(() => {
+        const savedData = getProjectData(currentProjectId);
+        const allProjects = getProjects();
+        const meta = allProjects.find(p => p.id === currentProjectId) || null;
+        
+        setProjectMeta(meta);
+        setData(savedData);
+        setHasUnsavedChanges(false);
+        setIsLoading(false);
+      }, 300);
+    }
+  }, [currentProjectId]);
 
-        // console.log(
-        //   `add __drawnix__web__debug_log to window, so you can call add log anywhere, like: window.__drawnix__web__console('some thing')`
-        // );
-        // (window as any)['__drawnix__web__console'] = (value: string) => {
-        //   addDebugLog(board, value);
-        // };
-      }}
-    ></Drawnix>
+  // --- 核心代码：处理鼠标在导航栏上的移动 ---
+  useEffect(() => {
+    const nav = navRef.current;
+    if (!nav) return;
+
+    const handleMouseMove = (e: MouseEvent) => {
+      const rect = nav.getBoundingClientRect();
+      const x = e.clientX - rect.left;
+      const y = e.clientY - rect.top;
+      
+      // 设置 CSS 变量
+      nav.style.setProperty('--mouse-x', `${x}px`);
+      nav.style.setProperty('--mouse-y', `${y}px`);
+    };
+
+    nav.addEventListener('mousemove', handleMouseMove);
+    return () => {
+      nav.removeEventListener('mousemove', handleMouseMove);
+    };
+  }, [currentProjectId]); 
+  // ---------------------------------------
+
+  const handleChange = useCallback((changeData: BoardChangeData) => {
+    setHasUnsavedChanges(true);
+    latestDataRef.current = changeData.children;
+  }, []);
+  
+  const handleSave = async () => {
+    if (currentProjectId && latestDataRef.current.length > 0) {
+       await new Promise(resolve => setTimeout(resolve, 600));
+       saveProjectData(currentProjectId, latestDataRef.current);
+       setHasUnsavedChanges(false);
+    } else if (currentProjectId && data.length > 0) {
+        saveProjectData(currentProjectId, data);
+        setHasUnsavedChanges(false);
+    }
+  };
+
+  const handleBackToDashboard = () => {
+    if (hasUnsavedChanges) {
+        if (!confirm('您有未保存的修改，确定要退出吗？')) return;
+    }
+    setIsLoading(true);
+    setTimeout(() => {
+        setCurrentProjectId(null);
+        setIsLoading(false);
+    }, 200);
+  };
+
+  if (!currentProjectId) {
+    return <ProjectDashboard onSelectProject={setCurrentProjectId} />;
+  }
+
+  return (
+    <div className="editor-layout">
+      <style>{`
+        .editor-layout {
+          width: 100vw;
+          height: 100vh;
+          display: flex;
+          flex-direction: column;
+          background: #f1f5f9; /* 浅色背景，突出玻璃感 */
+          overflow: hidden;
+        }
+
+        /* 顶部导航栏 (流式布局) */
+        .top-navigation {
+          height: 64px;
+          /* 基础磨砂玻璃背景 */
+          background: rgba(255, 255, 255, 0.65);
+          backdrop-filter: blur(16px) saturate(180%);
+          -webkit-backdrop-filter: blur(16px) saturate(180%);
+          
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          padding: 0 24px;
+          z-index: 20; 
+          flex-shrink: 0;
+          position: relative;
+          transition: border-color 0.3s;
+          
+          /* 默认边框颜色 */
+          border-bottom: 1px solid rgba(255, 255, 255, 0.2);
+          box-shadow: 0 4px 30px rgba(0, 0, 0, 0.03); 
+        }
+
+        /* --- ✨ iOS 液态玻璃光效层 ✨ --- */
+        
+        /* 1. 环境光晕 (Ambient Glow) */
+        .top-navigation::before {
+          content: '';
+          position: absolute;
+          top: 0;
+          left: 0;
+          right: 0;
+          bottom: 0;
+          opacity: 0; 
+          transition: opacity 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+          pointer-events: none;
+          z-index: 0;
+          
+          /* 这是一个巨大的、柔和的彩色光斑，跟随鼠标移动 */
+          background: radial-gradient(
+            800px circle at var(--mouse-x) var(--mouse-y), 
+            rgba(59, 130, 246, 0.08), /* 核心淡蓝 */
+            rgba(139, 92, 246, 0.05), /* 边缘淡紫 */
+            transparent 60%
+          );
+        }
+
+        /* 2. 高光反射 (Specular Reflection) */
+        .top-navigation::after {
+          content: '';
+          position: absolute;
+          top: 0;
+          left: 0;
+          right: 0;
+          bottom: 0;
+          opacity: 0;
+          transition: opacity 0.3s;
+          pointer-events: none;
+          z-index: 0;
+          mix-blend-mode: overlay; /* 叠加模式 */
+          
+          /* 这是一个较小的、锐利的白色反光，模拟光源直射 */
+          background: radial-gradient(
+            400px circle at var(--mouse-x) var(--mouse-y), 
+            rgba(255, 255, 255, 0.8) 0%,
+            rgba(255, 255, 255, 0.1) 40%,
+            transparent 80%
+          );
+        }
+
+        /* 3. 边框流光 (Border Flow) - 使用额外的 div 来实现 */
+        .glass-border {
+          position: absolute;
+          bottom: 0;
+          left: 0;
+          width: 100%;
+          height: 1px;
+          background: radial-gradient(
+            200px circle at var(--mouse-x) 0, 
+            rgba(59, 130, 246, 0.8), /* 鼠标正下方边框高亮 */
+            rgba(226, 232, 240, 0.5) 50%,
+            transparent 100%
+          );
+          opacity: 0;
+          transition: opacity 0.3s;
+          pointer-events: none;
+          z-index: 2;
+        }
+
+        /* 鼠标悬停时激活所有光效 */
+        .top-navigation:hover::before,
+        .top-navigation:hover::after,
+        .top-navigation:hover .glass-border {
+          opacity: 1;
+        }
+
+        /* --------------------------- */
+
+        /* 左侧返回区 */
+        .left-section {
+          display: flex;
+          align-items: center;
+          gap: 16px;
+          position: relative;
+          z-index: 1; /* 确保文字在光晕之上 */
+        }
+
+        .back-btn {
+          border: 1px solid transparent;
+          background: rgba(255, 255, 255, 0.5);
+          cursor: pointer;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          width: 38px;
+          height: 38px;
+          border-radius: 12px;
+          color: #64748b;
+          transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+          box-shadow: 0 1px 2px rgba(0,0,0,0.05);
+        }
+        .back-btn:hover {
+          background: rgba(255, 255, 255, 0.9);
+          color: #334155;
+          transform: scale(1.05);
+          box-shadow: 0 4px 12px rgba(0,0,0,0.08);
+          border-color: rgba(59, 130, 246, 0.2);
+        }
+        .back-btn:active {
+          transform: scale(0.95);
+        }
+
+        .divider {
+          width: 1px;
+          height: 24px;
+          background: rgba(148, 163, 184, 0.3);
+        }
+
+        .project-info {
+          display: flex;
+          flex-direction: column;
+        }
+        .project-name {
+          font-size: 16px;
+          font-weight: 700;
+          color: #1e293b;
+          line-height: 1.2;
+          letter-spacing: -0.02em;
+        }
+        .last-edited {
+          font-size: 12px;
+          color: #64748b;
+          font-weight: 500;
+        }
+
+        /* 状态指示器 - 胶囊样式 */
+        .status-badge {
+          display: flex;
+          align-items: center;
+          gap: 8px;
+          font-size: 13px;
+          padding: 6px 14px;
+          border-radius: 20px;
+          transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+          font-weight: 600;
+          /* 玻璃态胶囊 */
+          background: rgba(255, 255, 255, 0.4);
+          border: 1px solid rgba(255, 255, 255, 0.6);
+          box-shadow: 0 2px 8px rgba(0,0,0,0.02);
+          position: relative;
+          z-index: 1;
+        }
+        .status-dot {
+          width: 8px;
+          height: 8px;
+          border-radius: 50%;
+          transition: background 0.3s;
+          position: relative;
+        }
+        
+        /* 状态灯呼吸动画 */
+        @keyframes pulse-amber {
+          0% { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.4); }
+          70% { box-shadow: 0 0 0 6px rgba(245, 158, 11, 0); }
+          100% { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0); }
+        }
+        @keyframes pulse-green {
+          0% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.4); }
+          70% { box-shadow: 0 0 0 6px rgba(16, 185, 129, 0); }
+          100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
+        }
+
+        .status-unsaved {
+          color: #d97706;
+          background: rgba(255, 251, 235, 0.6);
+          border-color: rgba(252, 211, 77, 0.3);
+        }
+        .status-unsaved .status-dot {
+          background: #f59e0b;
+          animation: pulse-amber 2s infinite;
+        }
+
+        .status-saved {
+          color: #059669;
+          background: rgba(236, 253, 245, 0.6);
+          border-color: rgba(110, 231, 183, 0.3);
+        }
+        .status-saved .status-dot {
+          background: #10b981;
+          animation: pulse-green 2s infinite;
+        }
+
+        /* 画布容器 */
+        .canvas-wrapper {
+          flex: 1;
+          position: relative;
+          background: #fff; 
+          opacity: 1;
+          transition: opacity 0.3s ease;
+          overflow: hidden;
+          box-shadow: inset 0 4px 12px rgba(0,0,0,0.02); /* 内部阴影增加层次 */
+        }
+        .canvas-wrapper.loading {
+          opacity: 0;
+        }
+      `}</style>
+
+      {/* 顶部导航 (绑定 ref 用于捕获鼠标位置) */}
+      <div className="top-navigation" ref={navRef}>
+        {/* 边框流光层 */}
+        <div className="glass-border"></div>
+
+        <div className="left-section">
+          <button 
+            className="back-btn"
+            onClick={handleBackToDashboard}
+            title="返回项目列表"
+          >
+            <svg width="20" height="20" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M15 19l-7-7 7-7" />
+            </svg>
+          </button>
+          
+          <div className="divider"></div>
+          
+          <div className="project-info">
+            <span className="project-name">{projectMeta?.name || '未命名画布'}</span>
+            <span className="last-edited">
+                {projectMeta ? `更新于 ${new Date(projectMeta.updatedAt).toLocaleTimeString()}` : '加载中...'}
+            </span>
+          </div>
+        </div>
+
+        <div className={`status-badge ${hasUnsavedChanges ? 'status-unsaved' : 'status-saved'}`}>
+          <div className="status-dot"></div>
+          <span>
+            {hasUnsavedChanges ? '未保存' : '已同步'}
+          </span>
+        </div>
+      </div>
+
+      {/* 画布主体 */}
+      <div className={`canvas-wrapper ${isLoading ? 'loading' : ''}`}>
+        <Drawnix 
+          key={currentProjectId} 
+          value={data} 
+          onChange={handleChange}
+          onSave={handleSave}
+          hasUnsavedChanges={hasUnsavedChanges}
+        />
+      </div>
+    </div>
   );
 }
-
-const addDebugLog = (board: PlaitBoard, value: string) => {
-  const container = PlaitBoard.getBoardContainer(board).closest(
-    '.drawnix'
-  ) as HTMLElement;
-  let consoleContainer = container.querySelector('.drawnix-console');
-  if (!consoleContainer) {
-    consoleContainer = document.createElement('div');
-    consoleContainer.classList.add('drawnix-console');
-    container.append(consoleContainer);
-  }
-  const div = document.createElement('div');
-  div.innerHTML = value;
-  consoleContainer.append(div);
-};
 
 export default App;

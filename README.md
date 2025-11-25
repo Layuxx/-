@@ -7,7 +7,7 @@
 </p>
 <div align="center">
   <h2>
-    开源白板工具（SaaS），一体化白板，包含思维导图、流程图、自由画等
+    MYSELFHUHU（SaaS），一体化白板，包含思维导图、流程图、自由画等
   <br />
   </h2>
 </div>

@@ -10,6 +10,7 @@ import {
   ThemeColorMode,
   Viewport,
 } from '@plait/core';
+import { SaveButton } from './components/toolbar/smart-tools/save-button';
 import React, { useState, useRef, useEffect } from 'react';
 import { withGroup } from '@plait/common';
 import { withDraw } from '@plait/draw';
@@ -41,6 +42,11 @@ import { I18nProvider } from './i18n';
 import { Tutorial } from './components/tutorial';
 import { LASER_POINTER_CLASS_NAME } from './utils/laser-pointer';
 
+// --- 新增引入: 智能布局功能 ---
+import { withSmartLayout } from './plugins/smart-layout/with-smart-layout';
+import { SmartLayoutButton } from './components/toolbar/smart-tools/smart-layout-button';
+// -----------------------------
+
 export type DrawnixProps = {
   value: PlaitElement[];
   viewport?: Viewport;
@@ -52,6 +58,8 @@ export type DrawnixProps = {
   onThemeChange?: (value: ThemeColorMode) => void;
   afterInit?: (board: PlaitBoard) => void;
   tutorial?: boolean;
+  onSave?: () => Promise<void> | void; // <--- 新增 Prop
+  hasUnsavedChanges?: boolean;         // <--- 新增 Prop
 } & React.HTMLAttributes<HTMLDivElement>;
 
 export const Drawnix: React.FC<DrawnixProps> = ({
@@ -64,6 +72,8 @@ export const Drawnix: React.FC<DrawnixProps> = ({
   onThemeChange,
   onValueChange,
   afterInit,
+  onSave,               // <--- 接收
+  hasUnsavedChanges,    // <--- 接收
   tutorial = false,
 }) => {
   const options: PlaitBoardOptions = {
@@ -99,6 +109,7 @@ export const Drawnix: React.FC<DrawnixProps> = ({
   };
 
   const plugins: PlaitPlugin[] = [
+    withSmartLayout, // <--- 插件注册
     withDraw,
     withGroup,
     withMind,
@@ -147,7 +158,14 @@ export const Drawnix: React.FC<DrawnixProps> = ({
                   <Tutorial />
                 )}
             </Board>
-            <AppToolbar></AppToolbar>
+            <AppToolbar>
+                {/* 分割线 */}
+                <div style={{ width: 1, height: 24, background: '#e2e8f0', margin: '0 8px' }}></div>
+                {/* 新增保存按钮 */}
+                <div style={{ width: 1, height: 24, background: '#e2e8f0', margin: '0 8px' }}></div>
+                <SmartLayoutButton />
+            </AppToolbar>
+            
             <CreationToolbar></CreationToolbar>
             <ZoomToolbar></ZoomToolbar>
             <ThemeToolbar></ThemeToolbar>
