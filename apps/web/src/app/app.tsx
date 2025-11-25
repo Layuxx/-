@@ -7,8 +7,16 @@ import { PlaitElement } from '@plait/core';
 import { projectApi } from '../lib/api';
 
 export function App() {
+  // 所有状态变量必须在组件开始处声明
   const [currentProjectId, setCurrentProjectId] = useState<string | null>(null);
   const [data, setData] = useState<PlaitElement[]>([]);
+  const [projectMeta, setProjectMeta] = useState<ProjectMeta | null>(null);
+  const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
+  const [isLoading, setIsLoading] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
+
+  const latestDataRef = useRef<PlaitElement[]>([]);
+  const navRef = useRef<HTMLDivElement>(null);
 
   // 调试：显示当前数据状态
   useEffect(() => {
@@ -28,13 +36,6 @@ export function App() {
       setIsLoading(false);
     }
   }, [data, isLoading, currentProjectId]);
-  const [projectMeta, setProjectMeta] = useState<ProjectMeta | null>(null);
-  const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
-  const [isLoading, setIsLoading] = useState(false);
-  const [isSaving, setIsSaving] = useState(false);
-  
-  const latestDataRef = useRef<PlaitElement[]>([]);
-  const navRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (currentProjectId) {
