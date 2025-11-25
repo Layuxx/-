@@ -17,9 +17,17 @@ export function App() {
       dataType: typeof data,
       isArray: Array.isArray(data),
       firstElement: data[0],
-      dataContent: data
+      dataContent: data,
+      isLoading: isLoading,
+      currentProjectId: currentProjectId
     });
-  }, [data]);
+
+    // 如果数据不为空但 isLoading 仍然为 true，手动关闭加载状态
+    if (data.length > 0 && isLoading) {
+      console.log('🚨 数据已加载但 isLoading 仍为 true，手动关闭加载状态');
+      setIsLoading(false);
+    }
+  }, [data, isLoading, currentProjectId]);
   const [projectMeta, setProjectMeta] = useState<ProjectMeta | null>(null);
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
@@ -49,8 +57,15 @@ export function App() {
       console.log('📊 数据类型:', typeof savedData);
       console.log('🔍 是否为数组:', Array.isArray(savedData));
 
-      // 确保 savedData 是数组
-      const dataArray = Array.isArray(savedData) ? savedData : [];
+      // 确保 savedData 是数组，并且处理类型转换
+      let dataArray: any[] = [];
+      if (Array.isArray(savedData)) {
+        dataArray = savedData;
+      } else if (savedData) {
+        // 如果 savedData 不是数组但存在，尝试转换为数组
+        dataArray = [savedData];
+      }
+
       console.log('✅ 处理后的数组数据:', dataArray);
       console.log('📈 数组长度:', dataArray.length);
 

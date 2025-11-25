@@ -246,12 +246,30 @@ export const storageApi = {
         return [];
       }
 
-      const parsedData = JSON.parse(data);
+      // 处理双重转义的字符串
+      let parsedData: any;
+      try {
+        parsedData = JSON.parse(data);
+        if (typeof parsedData === 'string') {
+          parsedData = JSON.parse(parsedData);
+        }
+      } catch (parseError) {
+        console.warn('⚠️ JSON 解析失败，返回原始数据:', parseError);
+        return [];
+      }
+
       console.log('✅ JSON解析后的数据:', parsedData);
       console.log('🔍 解析后数据类型:', typeof parsedData);
       console.log('🔍 解析后是否为数组:', Array.isArray(parsedData));
 
-      const result = Array.isArray(parsedData) ? parsedData : [];
+      let result: any[] = [];
+      if (Array.isArray(parsedData)) {
+        result = parsedData;
+      } else if (parsedData) {
+        // 如果解析后的数据不是数组但存在，包装成数组
+        result = [parsedData];
+      }
+
       console.log('🎯 最终返回的数据:', result);
       console.log('📈 数组长度:', result.length);
 
