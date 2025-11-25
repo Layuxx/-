@@ -17,19 +17,28 @@ export function App() {
 
   useEffect(() => {
     if (currentProjectId) {
-      setIsLoading(true);
-      setTimeout(() => {
-        const savedData = getProjectData(currentProjectId);
-        const allProjects = getProjects();
-        const meta = allProjects.find(p => p.id === currentProjectId) || null;
-        
-        setProjectMeta(meta);
-        setData(savedData);
-        setHasUnsavedChanges(false);
-        setIsLoading(false);
-      }, 300);
+      loadProjectData(currentProjectId);
     }
   }, [currentProjectId]);
+
+  const loadProjectData = async (projectId: string) => {
+    setIsLoading(true);
+    try {
+      const [savedData, allProjects] = await Promise.all([
+        getProjectData(projectId),
+        getProjects()
+      ]);
+      const meta = allProjects.find(p => p.id === projectId) || null;
+
+      setProjectMeta(meta);
+      setData(savedData);
+      setHasUnsavedChanges(false);
+    } catch (error) {
+      console.error('加载项目数据失败:', error);
+    } finally {
+      setIsLoading(false);
+    }
+  };
 
   // --- 核心代码：处理鼠标在导航栏上的移动 ---
   useEffect(() => {
@@ -60,24 +69,34 @@ export function App() {
   
   const handleSave = async () => {
     if (currentProjectId && latestDataRef.current.length > 0) {
-       await new Promise(resolve => setTimeout(resolve, 600));
-       saveProjectData(currentProjectId, latestDataRef.current);
-       setHasUnsavedChanges(false);
-    } else if (currentProjectId && data.length > 0) {
-        saveProjectData(currentProjectId, data);
+      try {
+        await saveProjectData(currentProjectId, latestDataRef.current);
         setHasUnsavedChanges(false);
+      } catch (error) {
+        console.error('保存项目数据失败:', error);
+      }
+    } else if (currentProjectId && data.length > 0) {
+      try {
+        await saveProjectData(currentProjectId, data);
+        setHasUnsavedChanges(false);
+      } catch (error) {
+        console.error('保存项目数据失败:', error);
+      }
     }
   };
 
-  const handleBackToDashboard = () => {
+  const handleBackToDashboard = async () => {
     if (hasUnsavedChanges) {
         if (!confirm('您有未保存的修改，确定要退出吗？')) return;
     }
     setIsLoading(true);
-    setTimeout(() => {
+    try {
         setCurrentProjectId(null);
+    } catch (error) {
+        console.error('返回仪表板失败:', error);
+    } finally {
         setIsLoading(false);
-    }, 200);
+    }
   };
 
   if (!currentProjectId) {

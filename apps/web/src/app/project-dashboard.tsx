@@ -141,23 +141,43 @@ export const ProjectDashboard: React.FC<ProjectDashboardProps> = ({ onSelectProj
   const [newName, setNewName] = useState('');
 
   useEffect(() => {
-    setProjects(getProjects());
+    loadProjects();
   }, []);
 
-  const handleCreate = () => {
-    if (!newName.trim()) return;
-    const newProject = createProject(newName);
-    setProjects(getProjects());
-    setIsCreating(false);
-    setNewName('');
-    onSelectProject(newProject.id);
+  const loadProjects = async () => {
+    try {
+      const projectList = await getProjects();
+      setProjects(projectList);
+    } catch (error) {
+      console.error('加载项目列表失败:', error);
+      // 显示错误提示
+    }
   };
 
-  const handleDelete = (e: React.MouseEvent, id: string) => {
+  const handleCreate = async () => {
+    if (!newName.trim()) return;
+    try {
+      const newProject = await createProject(newName);
+      await loadProjects();
+      setIsCreating(false);
+      setNewName('');
+      onSelectProject(newProject.id);
+    } catch (error) {
+      console.error('创建项目失败:', error);
+      // 显示错误提示
+    }
+  };
+
+  const handleDelete = async (e: React.MouseEvent, id: string) => {
     e.stopPropagation();
     if (confirm('确定要删除这个画布吗？数据无法恢复哦。')) {
-      deleteProject(id);
-      setProjects(getProjects());
+      try {
+        await deleteProject(id);
+        await loadProjects();
+      } catch (error) {
+        console.error('删除项目失败:', error);
+        // 显示错误提示
+      }
     }
   };
 
