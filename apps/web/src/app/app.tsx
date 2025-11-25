@@ -30,13 +30,18 @@ export function App() {
         getProjectData(projectId),
         getProjects()
       ]);
+
+      // 确保 savedData 是数组
+      const dataArray = Array.isArray(savedData) ? savedData : [];
       const meta = allProjects.find(p => p.id === projectId) || null;
 
       setProjectMeta(meta);
-      setData(savedData);
+      setData(dataArray);
       setHasUnsavedChanges(false);
     } catch (error) {
       console.error('加载项目数据失败:', error);
+      // 加载失败时使用空数组
+      setData([]);
     } finally {
       setIsLoading(false);
     }

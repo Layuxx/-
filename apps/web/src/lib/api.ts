@@ -223,7 +223,11 @@ export const storageApi = {
     try {
       const projectId = parseInt(id);
       const data = await projectApi.getProjectContent(projectId);
-      return data ? JSON.parse(data) : [];
+      if (!data || data === 'null' || data === 'undefined') {
+        return [];
+      }
+      const parsedData = JSON.parse(data);
+      return Array.isArray(parsedData) ? parsedData : [];
     } catch (error) {
       console.warn('后端项目数据获取失败，使用本地存储:', error);
       return getLocalProjectData(id);
@@ -276,7 +280,11 @@ const deleteLocalProject = (id: string) => {
 const getLocalProjectData = (id: string): any[] => {
   try {
     const data = localStorage.getItem('drawnix_project_data_' + id);
-    return data ? JSON.parse(data) : [];
+    if (!data || data === 'null' || data === 'undefined') {
+      return [];
+    }
+    const parsedData = JSON.parse(data);
+    return Array.isArray(parsedData) ? parsedData : [];
   } catch (e) {
     return [];
   }
