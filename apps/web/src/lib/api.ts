@@ -128,17 +128,7 @@ export const projectApi = {
 
   // 创建新项目
   createProject: async (name: string): Promise<number> => {
-    const url = `${API_ENDPOINTS.PROJECTS}/create?name=${encodeURIComponent(name)}`;
-    const response = await fetch(url, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-    });
-    if (!response.ok) {
-      throw new Error(`HTTP error! status: ${response.status}`);
-    }
-    return response.json();
+    return apiClient.post<number>(API_ENDPOINTS.PROJECTS + '/create', name);
   },
 
   // 获取项目内容
