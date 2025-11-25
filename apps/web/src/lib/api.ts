@@ -11,12 +11,27 @@ export const API_ENDPOINTS = {
   PROJECTS: '/api/projects',
 } as const;
 
-// 通用 API 响应类型
+// 通用 API 响应类型（适配后端 Result 类）
 export interface ApiResponse<T = any> {
+  code: number; // 1表示成功，0表示失败
+  msg?: string; // 错误信息
+  data: T; // 响应数据
+}
+
+// 后端返回的 Result 类结构
+export interface Result<T = any> {
   code: number;
-  message?: string;
+  msg: string;
   data: T;
 }
+
+// 成功响应的处理
+export const handleSuccessResponse = <T>(result: Result<T>): T => {
+  if (result.code !== 1) {
+    throw new Error(result.msg || '操作失败');
+  }
+  return result.data;
+};
 
 // 项目接口类型定义
 export interface Project {
@@ -27,7 +42,7 @@ export interface Project {
   isDeleted: number;
 }
 
-// 项目内容接口类型定义
+// 项目内容接口定义
 export interface ProjectContent {
   id: number;
   projectId: number;
@@ -76,7 +91,14 @@ class ApiClient {
         throw new Error(`HTTP error! status: ${response.status}`);
       }
 
-      return await response.json();
+      const result = await response.json() as Result<T>;
+
+      // 检查后端返回的业务状态
+      if (result.code !== 1) {
+        throw new Error(result.msg || '操作失败');
+      }
+
+      return result.data;
     } catch (error) {
       clearTimeout(timeoutId);
       if (error instanceof Error) {
