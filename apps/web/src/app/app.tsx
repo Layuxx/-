@@ -1,9 +1,10 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import { Drawnix } from '@drawnix/drawnix'; 
+import { Drawnix } from '@drawnix/drawnix';
 import { BoardChangeData } from '@plait-board/react-board';
 import { ProjectDashboard } from './project-dashboard';
 import { getProjectData, saveProjectData, getProjects, ProjectMeta } from './storage';
 import { PlaitElement } from '@plait/core';
+import { projectApi } from '../lib/api';
 
 export function App() {
   const [currentProjectId, setCurrentProjectId] = useState<string | null>(null);
@@ -11,6 +12,7 @@ export function App() {
   const [projectMeta, setProjectMeta] = useState<ProjectMeta | null>(null);
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
   
   const latestDataRef = useRef<PlaitElement[]>([]);
   const navRef = useRef<HTMLDivElement>(null);
@@ -67,18 +69,32 @@ export function App() {
     latestDataRef.current = changeData.children;
   }, []);
   
+  // 保存到后端的函数
+  const saveToBackend = async () => {
+    if (!currentProjectId) return;
+
+    setIsSaving(true);
+    try {
+      const projectId = parseInt(currentProjectId);
+      const jsonData = JSON.stringify(latestDataRef.current.length > 0 ? latestDataRef.current : data);
+      await projectApi.saveProjectContent(projectId, jsonData);
+      setHasUnsavedChanges(false);
+      console.log('数据已保存到后端');
+    } catch (error) {
+      console.error('保存到后端失败:', error);
+      // 如果后端保存失败，保存到本地
+      await saveProjectData(currentProjectId, latestDataRef.current.length > 0 ? latestDataRef.current : data);
+      setHasUnsavedChanges(false);
+      console.log('数据已保存到本地');
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
   const handleSave = async () => {
-    if (currentProjectId && latestDataRef.current.length > 0) {
+    if (currentProjectId) {
       try {
-        await saveProjectData(currentProjectId, latestDataRef.current);
-        setHasUnsavedChanges(false);
-      } catch (error) {
-        console.error('保存项目数据失败:', error);
-      }
-    } else if (currentProjectId && data.length > 0) {
-      try {
-        await saveProjectData(currentProjectId, data);
-        setHasUnsavedChanges(false);
+        await saveToBackend();
       } catch (error) {
         console.error('保存项目数据失败:', error);
       }
@@ -221,6 +237,15 @@ export function App() {
           z-index: 1; /* 确保文字在光晕之上 */
         }
 
+        /* 右侧功能区 */
+        .right-section {
+          display: flex;
+          align-items: center;
+          gap: 12px;
+          position: relative;
+          z-index: 1; /* 确保文字在光晕之上 */
+        }
+
         .back-btn {
           border: 1px solid transparent;
           background: rgba(255, 255, 255, 0.5);
@@ -292,6 +317,62 @@ export function App() {
           border-radius: 50%;
           transition: background 0.3s;
           position: relative;
+        }
+
+        /* 保存按钮样式 */
+        .save-btn {
+          border: 1px solid transparent;
+          background: rgba(255, 255, 255, 0.5);
+          cursor: pointer;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          padding: 8px 16px;
+          border-radius: 12px;
+          color: #3b82f6;
+          transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+          font-size: 14px;
+          font-weight: 600;
+          box-shadow: 0 1px 2px rgba(0,0,0,0.05);
+          position: relative;
+          z-index: 1;
+        }
+
+        .save-btn:hover:not(:disabled) {
+          background: rgba(255, 255, 255, 0.9);
+          color: #1d4ed8;
+          transform: scale(1.05);
+          box-shadow: 0 4px 12px rgba(59, 130, 246, 0.15);
+          border-color: rgba(59, 130, 246, 0.2);
+        }
+
+        .save-btn:active:not(:disabled) {
+          transform: scale(0.95);
+        }
+
+        .save-btn:disabled {
+          opacity: 0.6;
+          cursor: not-allowed;
+        }
+
+        .save-btn .btn-icon {
+          width: 16px;
+          height: 16px;
+          margin-right: 6px;
+        }
+
+        .save-btn .btn-text {
+          margin-right: 4px;
+        }
+
+        /* 保存中动画 */
+        @keyframes spin {
+          0% { transform: rotate(0deg); }
+          100% { transform: rotate(360deg); }
+        }
+
+        .save-btn .spinner {
+          animation: spin 1s linear infinite;
         }
         
         /* 状态灯呼吸动画 */
@@ -367,11 +448,37 @@ export function App() {
           </div>
         </div>
 
-        <div className={`status-badge ${hasUnsavedChanges ? 'status-unsaved' : 'status-saved'}`}>
-          <div className="status-dot"></div>
-          <span>
-            {hasUnsavedChanges ? '未保存' : '已同步'}
-          </span>
+        {/* 右侧功能区 */}
+        <div className="right-section">
+          <button
+            className="save-btn"
+            onClick={handleSave}
+            disabled={isSaving || !hasUnsavedChanges}
+            title={hasUnsavedChanges ? '保存画布数据' : '数据已是最新'}
+          >
+            {isSaving ? (
+              <>
+                <svg className="spinner btn-icon" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                </svg>
+                保存中...
+              </>
+            ) : (
+              <>
+                <svg className="btn-icon" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-3m-1 4l-3 3m0 0l-3-3m3 3V4" />
+                </svg>
+                保存
+              </>
+            )}
+          </div>
+
+          <div className={`status-badge ${hasUnsavedChanges ? 'status-unsaved' : 'status-saved'}`}>
+            <div className="status-dot"></div>
+            <span>
+              {hasUnsavedChanges ? '未保存' : '已同步'}
+            </span>
+          </div>
         </div>
       </div>
 
