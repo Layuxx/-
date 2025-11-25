@@ -471,7 +471,7 @@ export function App() {
                 保存
               </>
             )}
-          </div>
+          </button>
 
           <div className={`status-badge ${hasUnsavedChanges ? 'status-unsaved' : 'status-saved'}`}>
             <div className="status-dot"></div>
