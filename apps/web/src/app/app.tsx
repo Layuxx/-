@@ -9,6 +9,17 @@ import { projectApi } from '../lib/api';
 export function App() {
   const [currentProjectId, setCurrentProjectId] = useState<string | null>(null);
   const [data, setData] = useState<PlaitElement[]>([]);
+
+  // 调试：显示当前数据状态
+  useEffect(() => {
+    console.log('📊 当前数据显示状态:', {
+      dataLength: data.length,
+      dataType: typeof data,
+      isArray: Array.isArray(data),
+      firstElement: data[0],
+      dataContent: data
+    });
+  }, [data]);
   const [projectMeta, setProjectMeta] = useState<ProjectMeta | null>(null);
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
@@ -26,20 +37,33 @@ export function App() {
   const loadProjectData = async (projectId: string) => {
     setIsLoading(true);
     try {
+      console.log('🔄 开始加载数据，项目ID:', projectId);
+
       const [savedData, allProjects] = await Promise.all([
         getProjectData(projectId),
         getProjects()
       ]);
 
+      console.log('📦 原始数据:', savedData);
+      console.log('📋 项目列表:', allProjects);
+      console.log('📊 数据类型:', typeof savedData);
+      console.log('🔍 是否为数组:', Array.isArray(savedData));
+
       // 确保 savedData 是数组
       const dataArray = Array.isArray(savedData) ? savedData : [];
+      console.log('✅ 处理后的数组数据:', dataArray);
+      console.log('📈 数组长度:', dataArray.length);
+
       const meta = allProjects.find(p => p.id === projectId) || null;
+      console.log('🏷️ 项目元数据:', meta);
 
       setProjectMeta(meta);
       setData(dataArray);
       setHasUnsavedChanges(false);
+
+      console.log('✅ 数据加载完成，状态设置完毕');
     } catch (error) {
-      console.error('加载项目数据失败:', error);
+      console.error('❌ 加载项目数据失败:', error);
       // 加载失败时使用空数组
       setData([]);
     } finally {

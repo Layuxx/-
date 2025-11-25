@@ -155,7 +155,19 @@ export const projectApi = {
 
   // 获取项目内容
   getProjectContent: async (projectId: number): Promise<string> => {
-    return apiClient.get<string>(`${API_ENDPOINTS.PROJECTS}/${projectId}/content`);
+    const url = `${API_ENDPOINTS.PROJECTS}/${projectId}/content`;
+    console.log('🌐 请求项目内容 URL:', url);
+
+    try {
+      const response = await apiClient.get<string>(url);
+      console.log('📦 API 返回的原始数据:', response);
+      console.log('📊 数据类型:', typeof response);
+      console.log('🔍 数据内容长度:', response?.length);
+      return response;
+    } catch (error) {
+      console.error('❌ 获取项目内容失败:', error);
+      throw error;
+    }
   },
 
   // 保存项目内容
@@ -222,14 +234,31 @@ export const storageApi = {
   getProjectData: async (id: string): Promise<any[]> => {
     try {
       const projectId = parseInt(id);
+      console.log('🔍 从后端获取项目数据，项目ID:', projectId);
+
       const data = await projectApi.getProjectContent(projectId);
+      console.log('📦 后端返回的原始数据:', data);
+      console.log('📊 数据类型:', typeof data);
+      console.log('🔍 数据内容长度:', data?.length);
+
       if (!data || data === 'null' || data === 'undefined') {
+        console.log('⚠️ 数据为空，返回空数组');
         return [];
       }
+
       const parsedData = JSON.parse(data);
-      return Array.isArray(parsedData) ? parsedData : [];
+      console.log('✅ JSON解析后的数据:', parsedData);
+      console.log('🔍 解析后数据类型:', typeof parsedData);
+      console.log('🔍 解析后是否为数组:', Array.isArray(parsedData));
+
+      const result = Array.isArray(parsedData) ? parsedData : [];
+      console.log('🎯 最终返回的数据:', result);
+      console.log('📈 数组长度:', result.length);
+
+      return result;
     } catch (error) {
-      console.warn('后端项目数据获取失败，使用本地存储:', error);
+      console.warn('❌ 后端项目数据获取失败，使用本地存储:', error);
+      console.log('🔄 尝试从本地存储获取数据...');
       return getLocalProjectData(id);
     }
   },
